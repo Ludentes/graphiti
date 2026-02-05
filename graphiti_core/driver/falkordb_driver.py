@@ -247,6 +247,10 @@ class FalkorDriver(GraphDriver):
             await self.delete_all_indexes()
         index_queries = get_range_indices(self.provider) + get_fulltext_indices(self.provider)
         for query in index_queries:
+            # FalkorDB does not support indices on relationships —
+            # attempting these crashes the connection (drops TCP).
+            if '()-[' in query or 'FOR ()-' in query:
+                continue
             await self.execute_query(query)
 
     def clone(self, database: str) -> 'GraphDriver':
@@ -255,14 +259,11 @@ class FalkorDriver(GraphDriver):
         Reuses the same connection (e.g. FalkorDB, Neo4j).
         """
         if database == self._database:
-            cloned = self
-        elif database == self.default_group_id:
-            cloned = FalkorDriver(falkor_db=self.client)
-        else:
-            # Create a new instance of FalkorDriver with the same connection but a different database
-            cloned = FalkorDriver(falkor_db=self.client, database=database)
-
-        return cloned
+            return self
+        cls = type(self)  # Preserve subclass
+        if database == self.default_group_id:
+            return cls(falkor_db=self.client)
+        return cls(falkor_db=self.client, database=database)
 
     async def health_check(self) -> None:
         """Check FalkorDB connectivity by running a simple query."""
