@@ -21,8 +21,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 # Install graphiti-core from the fork source (with our fixes)
 COPY graphiti_core/ /tmp/graphiti_core/
-COPY pyproject.toml /tmp/pyproject.toml
-RUN uv pip install /tmp/ && rm -rf /tmp/graphiti_core/ /tmp/pyproject.toml
+COPY pyproject.toml README.md /tmp/
+RUN uv pip install /tmp/ && rm -rf /tmp/graphiti_core/ /tmp/pyproject.toml /tmp/README.md
 
 RUN chown -R app:app /app
 ENV PYTHONUNBUFFERED=1 PATH="/app/.venv/bin:$PATH"
