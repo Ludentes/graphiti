@@ -88,6 +88,13 @@ async def retrieve_episodes(
     Returns:
         list[EpisodicNode]: A list of EpisodicNode objects representing the retrieved episodes.
     """
+    # Check if driver has a direct retrieve_episodes method (for FalkorDB)
+    if hasattr(driver, 'retrieve_episodes') and callable(getattr(driver, 'retrieve_episodes')):
+        try:
+            return await driver.retrieve_episodes(reference_time, last_n, group_ids)
+        except Exception:
+            pass  # Fall through to default implementation
+
     if driver.graph_operations_interface:
         try:
             return await driver.graph_operations_interface.retrieve_episodes(

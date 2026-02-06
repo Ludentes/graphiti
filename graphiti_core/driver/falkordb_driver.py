@@ -15,8 +15,8 @@ limitations under the License.
 """
 
 import asyncio
-import datetime
 import logging
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -273,6 +273,56 @@ class FalkorDriver(GraphDriver):
         except Exception as e:
             print(f'FalkorDB health check failed: {e}')
             raise
+
+    async def retrieve_episodes(
+        self,
+        reference_time: datetime,
+        last_n: int = 10,
+        group_ids: list[str] | None = None,
+    ):
+        """
+        Retrieve the last n episodic nodes from the graph.
+
+        FalkorDB-specific implementation that works around datetime comparison issues.
+        """
+        from graphiti_core.nodes import get_episodic_node_from_record
+
+        # Build the query with filters
+        query_filter = ''
+        query_params = {}
+
+        if group_ids and len(group_ids) > 0:
+            query_filter += '\nAND e.group_id IN $group_ids'
+            query_params['group_ids'] = group_ids
+
+        # FalkorDB handles datetime as ISO strings, so comparison works directly
+        query = f"""
+            MATCH (e:Episodic)
+            WHERE e.valid_at <= $reference_time
+            {query_filter}
+            RETURN
+                e.uuid AS uuid,
+                e.name AS name,
+                e.group_id AS group_id,
+                e.created_at AS created_at,
+                e.source AS source,
+                e.source_description AS source_description,
+                e.content AS content,
+                e.valid_at AS valid_at,
+                e.entity_edges AS entity_edges
+            ORDER BY e.valid_at DESC
+            LIMIT $num_episodes
+        """
+
+        result, _, _ = await self.execute_query(
+            query,
+            reference_time=reference_time.isoformat() if isinstance(reference_time, datetime) else reference_time,
+            num_episodes=last_n,
+            **query_params,
+        )
+
+        episodes = [get_episodic_node_from_record(record) for record in result]
+        return list(reversed(episodes))  # Return in chronological order (oldest first)
 
     @staticmethod
     def convert_datetimes_to_strings(obj):
